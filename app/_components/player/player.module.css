@@ -1,0 +1,931 @@
+/* The MP3 player page. It keeps its own colours whichever theme the site is in. */
+
+.page {
+  --ink: #121417;
+  --ink-soft: #4a5058;
+  --paper: #ffffff;
+  --mist: #e3e7ea;
+  --sky: #8fd6ff;
+  --night: #0c0e10;
+  /* A shade deeper than the card itself, so white text on it is easy to read. */
+  --card: #d63d25;
+  --edge: clamp(1.25rem, 4vw, 4rem);
+
+  position: relative;
+  color: var(--ink);
+  background: var(--mist);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  /* Leaves sideways drags for turning the device. */
+  touch-action: pan-y pinch-zoom;
+}
+
+/* What shows when the page is pulled past its ends. */
+html:has(.page) body {
+  background: var(--mist, #e3e7ea);
+}
+
+.page :focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+.page ::selection {
+  background: var(--card);
+  color: #fff;
+}
+
+/* ---------- header ---------- */
+
+.header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.25rem var(--edge);
+}
+
+.home {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.nav {
+  display: flex;
+  gap: clamp(1rem, 2.4vw, 2rem);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.header a {
+  padding-block: 0.625rem;
+}
+
+.header a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+/* ---------- the device ---------- */
+
+/* Above every section's ground and below every section's words. Sections must not create
+   their own stacking context, or the device would slip behind them. */
+.canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100svh;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+
+.canvasReady {
+  opacity: 1;
+}
+
+.labels {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.label::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.label::after {
+  content: "";
+  position: absolute;
+  left: -0.5px;
+  width: 1px;
+  height: var(--reach);
+  background: #fff;
+  opacity: 0.55;
+}
+
+.label[data-side="up"]::after {
+  bottom: 0;
+}
+
+.label[data-side="down"]::after {
+  top: 0;
+}
+
+.label span {
+  position: absolute;
+  left: 0;
+  white-space: nowrap;
+  transform: translateX(calc(-50% + var(--nudge, 0px)));
+}
+
+.label[data-align="end"] span {
+  transform: translateX(calc(-100% + 0.5rem));
+}
+
+.label[data-side="up"] span {
+  bottom: calc(var(--reach) + 6px);
+}
+
+.label[data-side="down"] span {
+  top: calc(var(--reach) + 6px);
+}
+
+/* ---------- scenes: words in one part of the frame, the device in the other ---------- */
+
+/* A section is taller than its frame, so the frame stands still for a while as it scrolls by. */
+.scene {
+  min-height: 140svh;
+}
+
+.hero,
+.close {
+  min-height: 100svh;
+}
+
+/* The words' layer, above the device. The slot is empty: the 3D stage measures it and fits the
+   device inside, with its shadow kept to the padding. */
+.frame {
+  position: sticky;
+  top: var(--pin, 0px);
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: center;
+  column-gap: 2vw;
+  min-height: 100svh;
+  padding-inline: var(--edge);
+}
+
+.slot {
+  position: relative;
+  align-self: stretch;
+  margin-right: calc(-1 * var(--edge));
+  padding: var(--pad-y, 9svh) var(--pad-x, 6vw);
+}
+
+.frame[data-layout="words-right"] .slot {
+  order: -1;
+  margin: 0 0 0 calc(-1 * var(--edge));
+}
+
+.frame[data-layout="words-right"] {
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+}
+
+/* A heading across the top, then words, device, words. */
+.frame[data-layout="between"],
+.frame[data-layout="facing"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr);
+}
+
+.frame[data-layout="between"] {
+  grid-template-rows: auto minmax(0, 1fr);
+  padding-block: 8svh 0;
+}
+
+.frame[data-layout="between"] .slot {
+  grid-area: 2 / 2;
+  margin: 0;
+  padding: 8svh 2vw 9svh;
+}
+
+.frame[data-layout="between"] .body {
+  grid-area: 2 / 1;
+  align-self: end;
+  padding-bottom: 12svh;
+}
+
+.frame[data-layout="between"] .body + .body {
+  grid-column: 3;
+}
+
+.frame[data-layout="facing"] .slot {
+  grid-area: 1 / 2;
+  margin: 0;
+}
+
+/* The device over the whole width, the words along the bottom. */
+.frame[data-layout="below"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding-bottom: clamp(2rem, 7svh, 5rem);
+}
+
+.frame[data-layout="below"] .slot {
+  grid-row: 1;
+  margin: 0;
+}
+
+/* Room around the device for the names of its parts. */
+.labelled .slot {
+  padding: 5rem 5rem 4.75rem;
+}
+
+.labelled .copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: end;
+  column-gap: 4rem;
+}
+
+.labelled .body {
+  margin-top: 0;
+}
+
+.white {
+  background: var(--paper);
+}
+
+.grey {
+  background: var(--mist);
+}
+
+.sky {
+  background: var(--sky);
+}
+
+.dark {
+  color: #fff;
+  background: var(--night);
+}
+
+.copy {
+  max-width: 100%;
+}
+
+.statement {
+  grid-column: 1 / -1;
+  font-size: clamp(2.5rem, 8.7vw, 10rem);
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.058em;
+}
+
+.frame[data-layout="between"] .body,
+.frame[data-layout="facing"] .body {
+  margin-top: 0;
+}
+
+.title {
+  font-size: clamp(2.5rem, 5.1vw, 5.25rem);
+  font-weight: 600;
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+
+.body {
+  max-width: 31rem;
+  margin-top: 1.5rem;
+  font-size: clamp(1.125rem, 1.45vw, 1.375rem);
+  line-height: 1.45;
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+
+.body a,
+.textLink {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+.body a:hover,
+.textLink:hover {
+  text-decoration-thickness: 2px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.25rem;
+  padding: 0 1.625rem;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.button:focus-visible {
+  outline-color: var(--ink);
+}
+
+.button:hover {
+  background: #2d3238;
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+/* ---------- hero ---------- */
+
+.hero {
+  background: var(--mist);
+}
+
+/* These two titles never wrap, so their column is as wide as they are. */
+.hero .frame,
+.close .frame {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: end;
+}
+
+/* Clear of the menu, however low the window. */
+.hero .slot {
+  --pad-y: max(9svh, 4.75rem);
+}
+
+.hero .copy {
+  padding-bottom: clamp(2rem, 7svh, 5rem);
+}
+
+.headline {
+  font-size: clamp(3.5rem, 8.7vw, 10rem);
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.062em;
+}
+
+.headline span,
+.closeTitle span {
+  display: block;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.75rem;
+  margin-top: 2rem;
+  font-weight: 500;
+}
+
+.textLink {
+  padding-block: 0.75rem;
+}
+
+/* The picture is the device with room around it for its shadow: 1.7 is the margin it was drawn with. */
+.still {
+  position: absolute;
+  z-index: -1;
+  top: var(--pad-y, 9svh);
+  left: var(--pad-x, 6vw);
+  width: calc(100% - 2 * var(--pad-x, 6vw));
+  height: calc(100% - 2 * var(--pad-y, 9svh));
+  max-width: none;
+  object-fit: contain;
+  transform: scale(1.7);
+  pointer-events: none;
+  /* Goes once the model has faded in underneath. Ones that aren't needed any more never download. */
+  transition:
+    opacity 300ms ease 400ms,
+    display 700ms allow-discrete;
+}
+
+.page[data-ready] .still {
+  display: none;
+  opacity: 0;
+}
+
+/* ---------- your music ---------- */
+
+.music {
+  margin-top: 2rem;
+}
+
+.problem {
+  margin-top: 1rem;
+  font-weight: 500;
+}
+
+/* Stays in the page while empty, so screen readers notice when it fills. */
+.problem:empty {
+  margin-top: 0;
+}
+
+.tracks {
+  max-width: 31rem;
+  max-height: 17.5rem;
+  margin-top: 1.5rem;
+  overflow-y: auto;
+  border-radius: 1.25rem;
+}
+
+.track {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(40%) auto;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem 1.25rem;
+  text-align: left;
+  background: rgb(255 255 255 / 0.42);
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.track:hover {
+  background: rgb(255 255 255 / 0.66);
+}
+
+.trackCurrent,
+.trackCurrent:hover {
+  background: #fff;
+}
+
+.track:focus-visible {
+  outline-offset: -4px;
+  border-radius: 1.25rem;
+}
+
+.trackTitle,
+.trackArtist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trackTitle {
+  font-weight: 500;
+}
+
+.trackArtist {
+  color: #2f3a44;
+  font-size: 0.9375rem;
+}
+
+.track svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: currentColor;
+}
+
+.transport {
+  display: flex;
+  gap: 0.375rem;
+  margin-top: 1rem;
+  margin-left: -0.75rem;
+}
+
+.transport button {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.transport button:hover {
+  background: rgb(255 255 255 / 0.5);
+}
+
+.transport button:active {
+  background: #fff;
+}
+
+.transport svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.drop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+  opacity: 0;
+  color: #fff;
+  background: var(--card);
+  font-size: clamp(2.5rem, 7vw, 7rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+.dropOver {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* ---------- colours ---------- */
+
+.colours {
+  transition: background-color 500ms ease;
+}
+
+.finishes {
+  margin-top: 2.25rem;
+}
+
+.swatches {
+  display: flex;
+  gap: 0.875rem;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  position: relative;
+  width: 3.25rem;
+  height: 3.25rem;
+  flex: none;
+  border: 1.5px solid rgb(18 20 23 / 0.6);
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+  transition: transform 200ms var(--ease-out);
+}
+
+.swatch:hover {
+  transform: scale(1.06);
+}
+
+.swatch:has(:checked) {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.swatch:has(:focus-visible) {
+  outline: 3px dashed var(--ink);
+  outline-offset: 4px;
+}
+
+.swatch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.finishName {
+  margin-top: 1.25rem;
+}
+
+/* ---------- files and parts ---------- */
+
+.flow {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 3rem clamp(2rem, 7vw, 8rem);
+  padding: clamp(6rem, 11vw, 11rem) var(--edge);
+}
+
+.files {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.file {
+  display: grid;
+  grid-template-columns: 1fr auto 1.25rem;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 1.25rem;
+  background: var(--mist);
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
+}
+
+.coming {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--mist);
+}
+
+.coming .fileSize {
+  grid-column: 2 / -1;
+}
+
+a.file:hover {
+  color: #fff;
+  background: var(--card);
+}
+
+a.file:hover .fileSize {
+  color: #fff;
+}
+
+.fileTitle {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.fileSize {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.file svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  transition: transform 200ms var(--ease-out);
+}
+
+a.file:hover svg {
+  transform: translateY(3px);
+}
+
+.parts {
+  /* One millimetre, for every picture in the list. */
+  --mm: 0.4vw;
+
+  /* Overlaps the section above by a pixel, or a seam shows between the two whites. */
+  margin-top: -1px;
+  padding: 0 var(--edge) clamp(6rem, 11vw, 11rem);
+}
+
+.partList {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: clamp(3rem, 6vw, 6rem) 1.5rem;
+  margin-top: clamp(3rem, 6vw, 6rem);
+}
+
+.partList li {
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+}
+
+.partList img {
+  align-self: end;
+  width: calc(var(--w) * var(--mm));
+  height: auto;
+  margin-bottom: 1.5rem;
+}
+
+.partList h3 {
+  font-size: clamp(1.25rem, 1.8vw, 1.625rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.partList p {
+  margin-top: 0.25rem;
+}
+
+/* ---------- close ---------- */
+
+.close {
+  color: #fff;
+  background: var(--card);
+}
+
+.close .copy {
+  padding-bottom: clamp(2rem, 5svh, 3.5rem);
+}
+
+.ai {
+  margin-top: 1.5rem;
+  font-size: 1rem;
+}
+
+.closeTitle {
+  font-size: clamp(min(2.5rem, 10vw), 4.9vw, 5.75rem);
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.058em;
+}
+
+.closeLinks {
+  display: flex;
+  gap: 2rem;
+  margin-top: 2rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.closeLinks a {
+  padding-block: 0.625rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+.closeLinks a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* ---------- entrances ---------- */
+
+.page [data-rise="wait"] {
+  opacity: 0;
+  transform: translateY(24px);
+}
+
+.page [data-rise] {
+  transition:
+    opacity 700ms var(--ease-out),
+    transform 900ms var(--ease-out);
+}
+
+.page [data-rise]:nth-child(2) {
+  transition-delay: 80ms;
+}
+
+.page [data-rise]:nth-child(3) {
+  transition-delay: 160ms;
+}
+
+.page [data-rise]:nth-child(n + 4) {
+  transition-delay: 220ms;
+}
+
+/* ---------- phones, and any window taller than it is wide ---------- */
+
+/* The 3D stage uses the same condition to choose its poses: see `stacked` in stage.ts. */
+@media (max-width: 559px), (max-aspect-ratio: 9/10) {
+  /* The device on top, the words under it. */
+  .frame,
+  .frame[data-layout] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(34svh, 1fr);
+    grid-auto-rows: auto;
+    align-items: start;
+    padding-block: 0 max(2rem, 7svh);
+  }
+
+  .frame .slot,
+  .frame[data-layout] .slot {
+    grid-area: 1 / 1;
+    order: 0;
+    margin: 0 calc(-1 * var(--edge));
+    padding: 5svh 3rem 6svh;
+  }
+
+  .frame[data-layout] .body,
+  .frame[data-layout] .body + .body {
+    grid-area: auto;
+    padding: 0;
+    margin-top: 1rem;
+  }
+
+  /* The first screen opens with its words. */
+  .hero .frame[data-layout] {
+    grid-template-rows: auto minmax(34svh, 1fr);
+    padding-block: 5.5rem 0;
+  }
+
+  .hero .frame[data-layout] .slot {
+    --pad-y: 5svh;
+    --pad-x: 3rem;
+
+    grid-area: 2 / 1;
+    padding: var(--pad-y) var(--pad-x);
+  }
+
+  .hero .copy,
+  .close .copy {
+    padding-bottom: 0;
+  }
+
+  .statement {
+    font-size: clamp(2.5rem, 7vw, 5.25rem);
+    text-wrap: balance;
+  }
+
+  .headline {
+    font-size: clamp(3rem, 15.4vw, 7.5rem);
+  }
+
+  .actions {
+    gap: 0.5rem 1.25rem;
+    margin-top: 1.25rem;
+  }
+
+  .labelled .slot,
+  .frame[data-layout].labelled .slot {
+    padding: 6rem 1.5rem 5rem;
+  }
+
+  .labelled .copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .labels {
+    font-size: 0.8125rem;
+  }
+
+  .closeTitle {
+    font-size: clamp(min(2.5rem, 10vw), 7vw, 5.75rem);
+  }
+}
+
+/* Low windows, such as phones on their side: the words give way, not the device. */
+@media (max-height: 560px) {
+  .headline {
+    font-size: min(3.25rem, 15.4vw);
+  }
+
+  .statement,
+  .title {
+    font-size: 2.25rem;
+  }
+
+  .body,
+  .actions,
+  .music,
+  .finishes {
+    margin-top: 0.875rem;
+  }
+
+  .tracks {
+    max-height: 7rem;
+    margin-top: 0.75rem;
+  }
+
+  .labelled .slot {
+    padding-block: 5rem 4.25rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .flow {
+    grid-template-columns: 1fr;
+  }
+
+  .partList {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .file {
+    column-gap: 1rem;
+    padding: 1rem 1.25rem;
+  }
+
+  .parts {
+    --mm: 1.5vw;
+  }
+
+  .partList .wide {
+    grid-column: 1 / -1;
+  }
+
+  .nav a:not(:first-child) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page [data-rise="wait"] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .swatch {
+    forced-color-adjust: none;
+  }
+
+  .swatch:has(:checked),
+  .swatch:has(:focus-visible) {
+    outline-color: CanvasText;
+  }
+}

@@ -1,33 +1,5 @@
-import type { Metadata } from "next";
-
-import { ContactSection } from "./_components/contact-section";
-import { Hero } from "./_components/hero";
-import { RowList } from "./_components/list-row";
-import { PageGrid, RailSection } from "./_components/page-grid";
-import { WORK } from "./_content/projects";
-
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-};
-
 export default function HomePage() {
   return (
-    <PageGrid>
-      <Hero />
-
-      <RailSection id="work" index="01" label="Work" heading="Work">
-        <RowList rows={WORK} />
-      </RailSection>
-
-      <RailSection
-        id="contact"
-        index="02"
-        label="Contact"
-        heading="Contact"
-        separator={false}
-      >
-        <ContactSection />
-      </RailSection>
-    </PageGrid>
+    <div className="text-2xl text-center font-extrabold mt-2">Hi this is charlie <br />i make websites for fun <br />but occassionally i write actually meaningful stuff</div>
   );
 }
